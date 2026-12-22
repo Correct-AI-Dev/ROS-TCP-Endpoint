@@ -27,7 +27,7 @@ class RosSubscriber(RosReceiver):
     Class to send messages outside of ROS network
     """
 
-    def __init__(self, topic, message_class, tcp_server, queue_size=10):
+    def __init__(self, topic, message_class, tcp_server, queue_size=10, unity_topic=None):
         """
 
         Args:
@@ -39,6 +39,8 @@ class RosSubscriber(RosReceiver):
         self.node_name = f"{strippedTopic}_RosSubscriber"
         RosReceiver.__init__(self, self.node_name)
         self.topic = topic
+        # Name Unity subscribed with; incoming messages are forwarded under it.
+        self.unity_topic = unity_topic if unity_topic is not None else topic
         self.msg = message_class
         self.tcp_server = tcp_server
         self.queue_size = queue_size
@@ -61,7 +63,7 @@ class RosSubscriber(RosReceiver):
             self.msg: The deserialize message
 
         """
-        self.tcp_server.send_unity_message(self.topic, data)
+        self.tcp_server.send_unity_message(self.unity_topic, data)
         return self.msg
 
     def unregister(self):

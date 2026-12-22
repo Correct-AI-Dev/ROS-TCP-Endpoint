@@ -201,6 +201,15 @@ class SysCommands:
             )
             return
 
+        # ROS 2 resolves both "topic" and "/topic" to the same root topic for
+        # these endpoint nodes. Use one canonical table key so reconnects or
+        # mixed Unity callers replace the existing subscriber instead of
+        # creating duplicate DDS subscriptions to the same resolved topic.
+        # Messages must still be forwarded under the exact name Unity used:
+        # ROSConnection matches incoming topics by string, so "/a" != "a".
+        unity_topic = topic
+        topic = "/" + topic.lstrip("/")
+
         message_class = self.resolve_message_name(message_name)
         if message_class is None:
             self.tcp_server.send_unity_error(
@@ -212,7 +221,7 @@ class SysCommands:
         if old_node is not None:
             self.tcp_server.unregister_node(old_node)
 
-        new_subscriber = RosSubscriber(topic, message_class, self.tcp_server)
+        new_subscriber = RosSubscriber(topic, message_class, self.tcp_server, unity_topic=unity_topic)
         self.tcp_server.subscribers_table[topic] = new_subscriber
         if self.tcp_server.executor is not None:
             self.tcp_server.executor.add_node(new_subscriber)
