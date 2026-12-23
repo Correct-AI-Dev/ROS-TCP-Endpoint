@@ -118,7 +118,7 @@ class TcpServer(Node):
         self.unity_tcp_sender.send_unity_service_response(srv_id, data)
 
     def handle_syscommand(self, topic, data):
-        function = getattr(self.syscommands, topic[2:])
+        function = getattr(self.syscommands, topic[2:], None)
         if function is None:
             self.send_unity_error("Don't understand SysCommand.'{}'".format(topic))
         else:
@@ -314,6 +314,28 @@ class SysCommands:
             self.tcp_server.executor.add_node(new_service)
 
         self.tcp_server.loginfo("RegisterUnityService({}, {}) OK".format(topic, message_class))
+
+    # Unity sends these when it stops using a topic or service.
+    def remove_publisher(self, topic):
+        self._remove(self.tcp_server.publishers_table, topic)
+
+    def remove_subscriber(self, topic):
+        # subscribe() stores topics under their canonical "/name"
+        self._remove(self.tcp_server.subscribers_table, "/" + topic.lstrip("/"))
+
+    def remove_ros_service(self, topic):
+        self._remove(self.tcp_server.ros_services_table, topic)
+
+    def remove_unity_service(self, topic):
+        self._remove(self.tcp_server.unity_services_table, topic)
+
+    def _remove(self, table, topic):
+        node = table.pop(topic, None)
+        if node is None:
+            self.tcp_server.logwarn("Can't remove '{}': not registered".format(topic))
+            return
+        self.tcp_server.unregister_node(node)
+        self.tcp_server.loginfo("Removed {}".format(topic))
 
     def response(self, srv_id):  # the next message is a service response
         self.tcp_server.pending_srv_id = srv_id
